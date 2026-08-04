@@ -44,6 +44,7 @@ try:
     client = OpenAI(api_key=api_key)
 except OpenAIError as e:
     st.error(str(e))
+    st.stop()
 
 # Ensure openai_model is initialized in session state
 if "openai_model" not in st.session_state:
@@ -109,15 +110,15 @@ with col1:
     with button2:
         if "pdf" in st.session_state:
             new_course_button = st.button("Start a New Course", help="Click me to start a new course!💡")
-            if new_course_button:
-                st.session_state.course_name = ""
-                st.session_state.target_audience_edu_level = ""
-                st.session_state.difficulty_level = ""
-                st.session_state.num_modules = 1
-                st.session_state.course_duration = ""
-                st.session_state.course_credit = ""
-                st.session_state.pdf = False
-                st.experimental_rerun()
+                if new_course_button:
+                    st.session_state.course_name = ""
+                    st.session_state.target_audience_edu_level = ""
+                    st.session_state.difficulty_level = ""
+                    st.session_state.num_modules = 1
+                    st.session_state.course_duration = ""
+                    st.session_state.course_credit = ""
+                    st.session_state.pdf = False
+                    st.rerun()
                 
     
 
@@ -252,9 +253,9 @@ with col2:
                             if "pdf" not in st.session_state:
                                 complete_course_content = module_content + "\n\n" + quiz_questions
                                 st.session_state.pdf = generate_pdf(complete_course_content, "course.pdf")
-                                b64 = base64.b64encode(st.session_state.pdf.output(dest="S").encode('latin1')).decode()
                                 st.success("Your PDF file is ready!")
 
+                            b64 = base64.b64encode(st.session_state.pdf.output(dest="S").encode('latin1')).decode()
                             button_label = "Download PDF"
                             st.download_button(label=button_label, data=b64, file_name="course.pdf", mime="application/pdf", key="download_pdf_button")
                                     
@@ -353,9 +354,9 @@ with col2:
                                 if "pdf" not in st.session_state:
                                     complete_course_content = module_content + "\n\n" + quiz_questions
                                     st.session_state.pdf = generate_pdf(complete_course_content, "course.pdf")
-                                    b64 = base64.b64encode(st.session_state.pdf.output(dest="S").encode('latin1')).decode()
                                     st.success("Your PDF file is ready!")
 
+                                b64 = base64.b64encode(st.session_state.pdf.output(dest="S").encode('latin1')).decode()
                                 button_label = "Download PDF"
                                 st.download_button(label=button_label, data=b64, file_name="course.pdf", mime="application/pdf", key="download_pdf_button", help="Click me to download PDF 😌")
 

@@ -1,0 +1,8 @@
+#!/workspace/fae10929-b383-4941-b2f3-355a38164f26/sessions/agent_df13ea49-f368-4972-8fb6-6ba3f686144b/venv_linux/bin/python3
+# -*- coding: utf-8 -*-
+import re
+import sys
+from charset_normalizer.cli import cli_detect
+if __name__ == '__main__':
+    sys.argv[0] = re.sub(r'(-script\.pyw|\.exe)?$', '', sys.argv[0])
+    sys.exit(cli_detect())

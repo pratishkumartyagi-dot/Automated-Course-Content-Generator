@@ -1,0 +1,6 @@
+#!/workspace/fae10929-b383-4941-b2f3-355a38164f26/sessions/agent_47f2c5ef-7dd9-4eb2-ae91-f32be53262d3/venv/bin/python
+import sys
+from watchdog.watchmedo import main
+if __name__ == '__main__':
+    sys.argv[0] = sys.argv[0].removesuffix('.exe')
+    sys.exit(main())

@@ -109,7 +109,7 @@ with col1:
     with button2:
         if "pdf" in st.session_state:
             new_course_button = st.button("Start a New Course", help="Click me to start a new course!💡")
-            if new_course_button:
+                    if new_course_button:
                 st.session_state.course_name = ""
                 st.session_state.target_audience_edu_level = ""
                 st.session_state.difficulty_level = ""
@@ -117,7 +117,7 @@ with col1:
                 st.session_state.course_duration = ""
                 st.session_state.course_credit = ""
                 st.session_state.pdf = False
-                st.experimental_rerun()
+                st.rerun()
                 
     
 

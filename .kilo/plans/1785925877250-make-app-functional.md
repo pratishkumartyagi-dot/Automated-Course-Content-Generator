@@ -1,42 +1,56 @@
-# Plan: Make Resilient Research App Functional
+# Plan: Make Resilient Research App Standalone & Fully Functional
 
 ## Current State
-- Repo cloned to `app-clone/`
-- Dependencies installed (`npm install` succeeded)
-- Build passes (`npm run build` succeeds with warnings only)
-- Dev server running on port 4000, returning 200
-- TypeScript compiles cleanly (`tsc --noEmit` passes)
-- Page renders HTML shell; React hydration loads lazy components
+- Repo cloned to `app-clone/`, dependencies installed
+- `npm run build` passes, `tsc --noEmit` passes
+- Dev server running on port 4000, returns 200, HTML shell renders
+- All source files present; imports resolve correctly
 
-## Issues Found
+## Key Finding: App Already Has Standalone Architecture
+The app is designed with graceful degradation:
+- **No API keys** → steps/tabs call `callDeepSeek()` (local in-browser LLM)
+- **Local LLM fails** → components fall back to `generateMock*()` data
+- **Search APIs fail** → falls back to arXiv, then mock papers
+
+Evidence from code:
+- `ResilientChatTab.tsx:148-181` — tries Gemini, then Groq, then `callDeepSeek`
+- `Step5Themes.tsx:104-110` — same cascade pattern with mock fallback
+- `Step6ResearchQuestions.tsx`, `Step7ResearchTitles.tsx` — identical pattern
+
+## Concrete Issues to Fix
 
 ### 1. ESLint error (blocking quality gate)
 - **File**: `src/components/tabs/EvidenceSynthesisTab.tsx:597`
-- **Issue**: `setState` (`setRobAssessments`) is called synchronously inside `useEffect` via `autoAssessRob()`. React lint rule `react-hooks/set-state-in-effect` flags this as a cascading-render risk.
-- **Fix**: Wrap the call in `requestAnimationFrame` or `setTimeout`, or restructure to use a ref/event-driven update.
+- **Issue**: `setRobAssessments()` called synchronously inside `useEffect` via `autoAssessRob()`
+- **Fix**: Wrap in `requestAnimationFrame` or restructure to avoid cascading renders
 
 ### 2. Next.js navigation warning
 - **File**: `src/app/not-found.tsx:11`
-- **Issue**: Uses `<a href="/">` instead of `Link` from `next/link` for client-side navigation.
-- **Fix**: Replace `<a>` with `<Link>` and import it.
+- **Issue**: `<a href="/">` instead of `Link` from `next/link`
+- **Fix**: Replace with `<Link href="/">`
 
 ### 3. Turbopack deployment warning
 - **File**: `src/app/api/paper-search-mcp/route.ts:116`
-- **Issue**: Dynamic `child_process.spawn` and `fs` access cause whole-project tracing.
-- **Fix**: Add `/* turbopackIgnore: true */` comment to the spawn call, or scope paths statically.
+- **Issue**: Dynamic `child_process.spawn` causes whole-project tracing
+- **Fix**: Add `/* turbopackIgnore: true */` comment to spawn call
 
-### 4. Dev-server port hardcoding
-- **File**: `package.json` scripts
-- **Issue**: `next dev -p 4000` hardcodes port 4000, which may already be in use.
-- **Fix**: Either remove `-p 4000` to use default 3000, or document that users may need to kill the existing process.
+### 4. Local LLM UX gap (critical for "standalone" perception)
+- **Current state**: `callDeepSeek()` is a silent fallback when no API keys are set
+- **Problem**: Users don't know local LLM is available; Settings only shows Gemini/Groq fields
+- **Proposed fix**: Add provider selector in SettingsModal with explicit "Local LLM (Qwen2.5 0.5B)" option; update AI call sites to use selected provider
 
-## Validation Steps
-1. Run `npm run lint` — must pass with 0 errors.
-2. Run `npm run typecheck` — must pass.
-3. Run `npm run build` — must pass.
-4. Start `npm run dev` and manually verify the home page, step navigator, and at least one tab render without console errors.
+## Validation Plan
+1. `npm run lint` — 0 errors
+2. `npm run typecheck` — 0 errors
+3. `npm run build` — succeeds
+4. Manual verification: all 9 tabs and 11 steps render and function with no API keys configured
 
-## Rollout
-- No migration or data changes required.
-- All fixes are front-end code quality / minor runtime correctness.
-- No environment variables or secrets required.
+## Open Question
+"Standalone" interpretation needs clarification before finalizing:
+
+**Question**: Which of these best matches your intent for "standalone"?
+- **A (Recommended)**: No API keys required — local LLM is a visible, selectable provider in Settings
+- **B**: Offline-first — works without internet after first model download
+- **C**: Self-contained binary — everything bundled, no external downloads at all
+
+My recommendation is **A**, because the local LLM already exists and works; it just needs to be surfaced in the UI. Option B is already largely true (model caches in browser IndexedDB after first download). Option C would require bundling the ~350MB ONNX model into the app, which is impractical for a web deployment.

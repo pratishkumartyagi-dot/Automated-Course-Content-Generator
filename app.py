@@ -1,4 +1,3 @@
-from openai import OpenAI, OpenAIError
 import streamlit as st
 from dotenv import load_dotenv
 import os
@@ -7,10 +6,53 @@ import shelve
 import unicodedata
 from fpdf import FPDF # type: ignore
 import base64
+import requests
 # from prompts.coursify_prompt import COURSIFY_PROMPT
 from prompts.tabler_prompt import TABLER_PROMPT
 from prompts.dictator_prompt import DICTATOR_PROMPT
 from prompts.quizzy_prompt import QUIZZY_PROMPT
+
+
+GEMINI_MODEL = "gemini-3.1-flash-lite"
+GEMINI_API_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent?key={{api_key}}"
+
+
+def call_gemini(messages: list[dict]) -> str:
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        raise RuntimeError("Please provide GEMINI_API_KEY in .env")
+
+    system_instruction = None
+    contents = []
+    for msg in messages:
+        role = msg.get("role", "user")
+        text = msg.get("content", "")
+        if role == "system":
+            system_instruction = text
+        else:
+            contents.append({
+                "role": "user" if role == "user" else "model",
+                "parts": [{"text": text}],
+            })
+
+    body: dict = {"contents": contents}
+    if system_instruction:
+        body["system_instruction"] = {"parts": [{"text": system_instruction}]}
+
+    resp = requests.post(
+        GEMINI_API_URL.format(api_key=api_key),
+        headers={"Content-Type": "application/json"},
+        json=body,
+        timeout=120,
+    )
+    resp.raise_for_status()
+    data = resp.json()
+    candidates = data.get("candidates") or []
+    if not candidates:
+        raise RuntimeError("Gemini returned no candidates")
+    parts = candidates[0].get("content", {}).get("parts") or []
+    texts = [p.get("text", "") for p in parts if isinstance(p, dict)]
+    return "".join(texts).strip()
 
 
 def generate_pdf(content, filename):
@@ -38,16 +80,15 @@ USER_AVATAR = "👤"
 BOT_AVATAR = "🤖"
 
 try:
-    api_key = os.getenv("OPENAI_API_KEY")
+    api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
-        raise OpenAIError("Please provide OPENAI_API_KEY")
-    client = OpenAI(api_key=api_key)
-except OpenAIError as e:
+        raise RuntimeError("Please provide GEMINI_API_KEY in .env")
+except RuntimeError as e:
     st.error(str(e))
 
-# Ensure openai_model is initialized in session state
-if "openai_model" not in st.session_state:
-    st.session_state["openai_model"] = "gpt-3.5-turbo"
+# Ensure gemini_model is initialized in session state
+if "gemini_model" not in st.session_state:
+    st.session_state["gemini_model"] = GEMINI_MODEL
 
 # Load chat history from shelve file
 def load_chat_history():
@@ -109,7 +150,7 @@ with col1:
     with button2:
         if "pdf" in st.session_state:
             new_course_button = st.button("Start a New Course", help="Click me to start a new course!💡")
-                    if new_course_button:
+            if new_course_button:
                 st.session_state.course_name = ""
                 st.session_state.target_audience_edu_level = ""
                 st.session_state.difficulty_level = ""
@@ -132,30 +173,21 @@ with col2:
 
         PROMPT=f"You are Prompter, the world's best Prompt Engineer. I am using another GenAI tool, Tabler, that helps in generating a course outline for trainers and professionals for the automated course content generation for their courses. Your job is to strictly use the only following inputs: 1) Course Name: {course_name} 2) Target Audience Edu Level: {target_audience_edu_level} 3) Course Difficulty Level: {difficulty_level} 4) No. of Modules: {num_modules} 5) Course Duration: {course_duration} 6) Course Credit: {course_credit}.  to generate a prompt for Tabler so that it can produce the best possible outputs. The prompt that you generate must be comprehensive and strictly follow the above given inputs and also mention the given inputs in the prompt you generate. Moreover, it is your job to also identify if the course name is appropriate and not gibberish."
 
-        response = client.chat.completions.create(
-            model=st.session_state["openai_model"],
-            messages=[
+        generated_prompt = call_gemini(
+                messages=[
                 {"role": "system", "content": PROMPT},
             ]
         )
-        generated_prompt = response.choices[0].message.content
-        # st.success("Prompt generated successfully!")
-        # st.write(generated_prompt)
         
         
         with st.spinner("Generating course outline..."):
-            response = client.chat.completions.create(
-                model=st.session_state["openai_model"],
+            Course_outline = call_gemini(
                 messages=[
                     {"role": "system", "content": TABLER_PROMPT},
                     {"role": "user", "content": generated_prompt},
                 ]
             )
-            Course_outline = response.choices[0].message.content
             st.success("Course outline generated successfully!")
-
-            # with st.expander("Course Outline"):
-            #     st.write(Course_outline)
 
             st.session_state['course_outline'] = Course_outline
             st.session_state['buttons_visible'] = True
@@ -182,16 +214,12 @@ with col2:
 
             if 'complete_course' in st.session_state and st.session_state['complete_course']:
                 with st.spinner("Generating complete course..."):
-                    response = client.chat.completions.create(
-                        model=st.session_state["openai_model"],
+                    Dict = call_gemini(
                         messages=[
                             {"role": "system", "content": DICTATOR_PROMPT},
                             {"role": "user", "content": st.session_state['course_outline']},
                         ]
                     )
-                    Dict = response.choices[0].message.content
-                    # st.success("DICTator is here!")
-                    # st.write(Dict)
 
                     
                     module_lessons = json.loads(Dict)
@@ -220,14 +248,12 @@ with col2:
                             Make sure the content generated is easily convertible to a sensible using HTML Tags.
                             """
                             with st.spinner(f"Generating content for {module_name}, {lesson_name}"):
-                                response = client.chat.completions.create(
-                                    model=st.session_state["openai_model"],
-                                    messages=[
+                                generated_text = call_gemini(
+                messages=[
                                         {"role": "system", "content": module_lesson_prompt},
                                         # {"role": "user", "content": st.session_state['course_outline']},
                                     ]
                                 )
-                                complete_course = response.choices[0].message.content
                                 st.success(f"Generated content for {module_name}, {lesson_name}")
 
                                 with st.expander("Click to view!"):
@@ -236,14 +262,13 @@ with col2:
                                 module_content +=  complete_course + "\n"*2
                         quizzy_prompt_final = QUIZZY_PROMPT + module_content
                         with st.spinner(f"Generating quiz questions for {module_name}"):
-                            res = client.chat.completions.create(
-                                model=st.session_state["openai_model"],
-                                messages=[
+                            res = call_gemini(
+                messages=[
                                     {"role": "system", "content": quizzy_prompt_final},
                                     # {"role": "user", "content": st.session_state['course_outline']},
                                 ]
                             )
-                            quiz_questions = res.choices[0].message.content
+                            quiz_questions = res
 
                             st.success(f"Quiz time!! Generated quiz questions for {module_name}")
                             with st.expander("Click to view!"):
@@ -272,26 +297,26 @@ with col2:
                     course outline:
                     {st.session_state['course_outline']}"""
 
-                    response = client.chat.completions.create(
-                        model=st.session_state["openai_model"],
-                        messages=[
+                    generated_text = call_gemini(
+                messages=[
                             {"role": "system", "content": TABLER_PROMPT},
                             {"role": "user", "content": Mod},
                         ]
                     )
-                    Mod_CO = response.choices[0].message.content
 
                     with st.spinner("Generating complete course with the specified modifications..."):
-                        response = client.chat.completions.create(
-                            model=st.session_state["openai_model"],
+                        generated_text = call_gemini(
+                messages=[
+                                {"role": "system", "content": DICTATOR_PROMPT},
+                                {"role": "user", "content": Mod_CO},
+                            ]
+                        )
+                        Dict = call_gemini(
                             messages=[
                                 {"role": "system", "content": DICTATOR_PROMPT},
                                 {"role": "user", "content": Mod_CO},
                             ]
                         )
-                        Dict = response.choices[0].message.content
-                        # st.success("DICTator is here!")
-                        # st.write(Dictt)
 
                         
                         module_lessons = json.loads(Dict)
@@ -320,14 +345,12 @@ with col2:
                                 Make sure the content generated is easily convertible to a sensible using HTML Tags.
                                 """
                                 with st.spinner(f"Generating content for {module_name}, {lesson_name}"):
-                                    response = client.chat.completions.create(
-                                        model=st.session_state["openai_model"],
-                                        messages=[
+                                    generated_text = call_gemini(
+                messages=[
                                             {"role": "system", "content": module_lesson_prompt},
                                             # {"role": "user", "content": st.session_state['course_outline']},
                                         ]
                                     )
-                                    complete_course = response.choices[0].message.content
                                     st.success(f"Generated content for {module_name}, {lesson_name}")
 
                                     with st.expander("Click to view!"):
@@ -336,14 +359,13 @@ with col2:
                                     module_content +=  complete_course + "\n"*2
                             quizzy_prompt_final = QUIZZY_PROMPT + module_content
                             with st.spinner(f"Generating quiz questions for {module_name}"):
-                                res = client.chat.completions.create(
-                                    model=st.session_state["openai_model"],
-                                    messages=[
+                                res = call_gemini(
+                messages=[
                                         {"role": "system", "content": quizzy_prompt_final},
                                         # {"role": "user", "content": st.session_state['course_outline']},
                                     ]
                                 )
-                                quiz_questions = res.choices[0].message.content
+                                quiz_questions = res
 
                                 st.success(f"Quiz time!! Generated quiz questions for {module_name}")
                                 with st.expander("Click to view!"):

@@ -44,6 +44,7 @@ try:
     client = OpenAI(api_key=api_key)
 except OpenAIError as e:
     st.error(str(e))
+    st.stop()
 
 # Ensure openai_model is initialized in session state
 if "openai_model" not in st.session_state:
@@ -70,8 +71,6 @@ with st.sidebar:
         save_chat_history([])
 
 # Example of using columns for advanced layouts
-col1, col2 = st.columns(2)
-
 col1, col_divider, col2 = st.columns([3.0,0.1,7.0])
 
 with col1:
@@ -117,7 +116,7 @@ with col1:
                 st.session_state.course_duration = ""
                 st.session_state.course_credit = ""
                 st.session_state.pdf = False
-                st.experimental_rerun()
+                st.rerun()
                 
     
 

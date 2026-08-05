@@ -1,3 +1,8 @@
+import os
+os.environ['STREAMLIT_SERVER_PORT'] = os.getenv('PORT', '8501')
+os.environ['STREAMLIT_SERVER_HEADLESS'] = 'true'
+os.environ['STREAMLIT_SERVER_ADDRESS'] = '0.0.0.0'
+
 from openai import OpenAI, OpenAIError
 import streamlit as st
 from dotenv import load_dotenv
@@ -117,7 +122,7 @@ with col1:
                 st.session_state.course_duration = ""
                 st.session_state.course_credit = ""
                 st.session_state.pdf = False
-                st.experimental_rerun()
+                st.rerun()
                 
     
 

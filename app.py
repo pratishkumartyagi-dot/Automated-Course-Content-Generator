@@ -117,7 +117,7 @@ with col1:
                 st.session_state.course_duration = ""
                 st.session_state.course_credit = ""
                 st.session_state.pdf = False
-                st.experimental_rerun()
+                st.rerun()
                 
     
 

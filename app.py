@@ -37,6 +37,7 @@ st.title("Automated Course Content Generator 🤖")
 USER_AVATAR = "👤"
 BOT_AVATAR = "🤖"
 
+client = None
 try:
     api_key = os.getenv("OPENAI_API_KEY")
     if not api_key:
@@ -107,7 +108,7 @@ with col1:
     with button1:
         generate_button = st.button("Generate Course Outline", help="Click me to generate course outline!😁")
     with button2:
-        if "pdf" in st.session_state:
+        if st.session_state.get("pdf"):
             new_course_button = st.button("Start a New Course", help="Click me to start a new course!💡")
             if new_course_button:
                 st.session_state.course_name = ""
@@ -124,8 +125,9 @@ with col1:
 
 with col2:
     st.header("Generated Course Content 📝")
-    # Display the generated content here
-    if generate_button and "pdf" not in st.session_state:
+    if client is None:
+        st.warning("Please configure OPENAI_API_KEY to use the app.")
+    elif generate_button and not st.session_state.get("pdf"):
         # Include user selections in the message history
         user_selections = f"Course Name: {course_name}\nTarget Audience Edu Level: {target_audience_edu_level}\nDifficulty Level: {difficulty_level}\nNo. of Modules: {num_modules}\nCourse Duration: {course_duration}\nCourse Credit: {course_credit}"
         st.session_state.messages.append({"role": "user", "content": user_selections})
@@ -161,7 +163,7 @@ with col2:
             st.session_state['buttons_visible'] = True
 
     
-    if 'course_outline' in st.session_state and "pdf" not in st.session_state:
+    elif 'course_outline' in st.session_state and not st.session_state.get("pdf"):
         with st.expander("Course Outline"):
             st.write(st.session_state['course_outline'])
 
@@ -249,14 +251,15 @@ with col2:
                             with st.expander("Click to view!"):
                                 st.write(quiz_questions)
 
-                            if "pdf" not in st.session_state:
+                            if not st.session_state.get("pdf"):
                                 complete_course_content = module_content + "\n\n" + quiz_questions
                                 st.session_state.pdf = generate_pdf(complete_course_content, "course.pdf")
                                 b64 = base64.b64encode(st.session_state.pdf.output(dest="S").encode('latin1')).decode()
                                 st.success("Your PDF file is ready!")
 
-                            button_label = "Download PDF"
-                            st.download_button(label=button_label, data=b64, file_name="course.pdf", mime="application/pdf", key="download_pdf_button")
+                            if "b64" in locals():
+                                button_label = "Download PDF"
+                                st.download_button(label=button_label, data=b64, file_name="course.pdf", mime="application/pdf", key="download_pdf_button")
                                     
 
                         break
@@ -350,14 +353,15 @@ with col2:
                                     st.write(quiz_questions)
 
 
-                                if "pdf" not in st.session_state:
+                                if not st.session_state.get("pdf"):
                                     complete_course_content = module_content + "\n\n" + quiz_questions
                                     st.session_state.pdf = generate_pdf(complete_course_content, "course.pdf")
                                     b64 = base64.b64encode(st.session_state.pdf.output(dest="S").encode('latin1')).decode()
                                     st.success("Your PDF file is ready!")
 
-                                button_label = "Download PDF"
-                                st.download_button(label=button_label, data=b64, file_name="course.pdf", mime="application/pdf", key="download_pdf_button", help="Click me to download PDF 😌")
+                                if "b64" in locals():
+                                    button_label = "Download PDF"
+                                    st.download_button(label=button_label, data=b64, file_name="course.pdf", mime="application/pdf", key="download_pdf_button", help="Click me to download PDF 😌")
 
                             break
 

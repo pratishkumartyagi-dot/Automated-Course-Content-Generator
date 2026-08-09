@@ -1,3 +1,5 @@
+[server]
+port = 8502
 [theme]
 primaryColor = "#6A3093"
 backgroundColor = "#FFFFFF"

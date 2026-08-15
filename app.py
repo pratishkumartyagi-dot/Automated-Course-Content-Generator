@@ -36,6 +36,9 @@ st.title("Automated Course Content Generator 🤖")
 USER_AVATAR = "👤"
 BOT_AVATAR = "🤖"
 
+# Initialize client
+client = None
+
 try:
     api_key = os.getenv("OPENAI_API_KEY")
     if not api_key:
@@ -43,6 +46,7 @@ try:
     client = OpenAI(api_key=api_key)
 except OpenAIError as e:
     st.error(str(e))
+    st.stop()
 
 # Ensure openai_model is initialized in session state
 if "openai_model" not in st.session_state:
